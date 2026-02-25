@@ -1,0 +1,252 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<title>DID Global Board</title>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+
+<style>
+/* 기본 초기화 */
+* {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+  font-family: 'Noto Sans KR', sans-serif;
+}
+
+/* DID 송출용 핵심 설정: 스크롤 제거 및 화면 고정 */
+body {
+  background: #dcdcdc;
+  overflow: hidden; 
+  width: 100vw;
+  height: 100vh;
+  display: flex;
+  justify-content: center;
+}
+
+#screen {
+  width: 1080px;
+  height: 1920px;
+  background: #f2f2f2;
+  color: #1a1a1a;
+  display: flex;
+  flex-direction: column;
+}
+
+#top-bar {
+  height: 12px;
+  background: #c62828;
+}
+
+#content {
+  padding: 40px 50px;
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+}
+
+/* ===== HEADER: 높이를 줄여 본문 공간 확보 ===== */
+header {
+  border-bottom: 2px solid #dddddd;
+  padding-bottom: 30px;
+  margin-bottom: 40px;
+}
+
+#exchange {
+  font-size: 68px; /* 72 -> 68 */
+  font-weight: 700;
+  color: #c62828;
+}
+
+#exchange-desc {
+  margin-top: 10px;
+  font-size: 28px;
+  color: #666;
+}
+
+#nowTime {
+  margin-top: 15px;
+  font-size: 26px;
+  color: #888;
+  font-weight: 400;
+}
+
+/* ===== CITY LIST: 간격 최적화 ===== */
+#cities {
+  display: flex;
+  flex-direction: column;
+  gap: 25px; /* 도시 간 간격을 40 -> 25로 줄여 공간 확보 */
+}
+
+/* ★ 그리드 비율 조정: 텍스트가 넘치지 않도록 조절 */
+.city {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1fr; 
+  align-items: center;
+  padding: 30px 40px;
+  background: #ffffff;
+  border-radius: 25px;
+  box-shadow: 0 8px 20px rgba(0,0,0,0.06);
+}
+
+.city-left {
+  display: flex;
+  align-items: center;
+  gap: 25px;
+  font-size: 42px; /* 44 -> 42 */
+  font-weight: 700;
+}
+
+.flag {
+  width: 70px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 4px;
+  border: 1px solid #eee;
+}
+
+.weather-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 15px;
+}
+
+.weather-icon {
+  width: 70px;
+  height: 70px;
+}
+
+.temp {
+  font-size: 42px;
+  font-weight: 600;
+  color: #333;
+}
+
+.time {
+  font-size: 46px;
+  font-weight: 700;
+  color: #222;
+  text-align: right;
+  white-space: nowrap;
+}
+</style>
+</head>
+
+<body>
+<div id="screen">
+  <div id="top-bar"></div>
+
+  <div id="content">
+    <header>
+      <div id="exchange">
+        USD / KRW <span id="rate">---</span>
+      </div>
+      <div id="exchange-desc">
+        ※ 실시간 미국 외환시장 환율 기준
+      </div>
+      <div id="nowTime">로딩 중...</div>
+    </header>
+
+    <main id="cities">
+      </main>
+  </div>
+</div>
+
+<script>
+const WEATHER_API_KEY = "27c242195fac851657c2461d4cc21078";
+
+/* 환율 정보 로드 */
+async function loadExchangeRate() {
+  try {
+    const res = await fetch("https://open.er-api.com/v6/latest/USD");
+    const data = await res.json();
+    const rate = data.rates.KRW.toLocaleString("ko-KR", { 
+      minimumFractionDigits: 2, 
+      maximumFractionDigits: 2 
+    });
+    document.getElementById("rate").textContent = rate;
+  } catch (e) {
+    document.getElementById("rate").textContent = "연결 오류";
+  }
+}
+
+/* 시계 업데이트 */
+function updateClock() {
+  const now = new Date();
+  const options = { 
+    year: 'numeric', month: '2-digit', day: '2-digit', 
+    weekday: 'short', hour: '2-digit', minute: '2-digit', second: '2-digit',
+    hour12: false, timeZone: "Asia/Seoul" 
+  };
+  document.getElementById("nowTime").textContent = "KST " + now.toLocaleString("ko-KR", options);
+}
+
+/* 도시 데이터 */
+const cities = [
+  { code: "kr", name: "대구", lat: 35.8714, lon: 128.6014, tz: "Asia/Seoul" },
+  { code: "cn", name: "상해", lat: 31.2304, lon: 121.4737, tz: "Asia/Shanghai" },
+  { code: "cn", name: "타이위안", lat: 37.8706, lon: 112.5489, tz: "Asia/Shanghai" },
+  { code: "tw", name: "타이베이", lat: 25.0375, lon: 121.5637, tz: "Asia/Taipei" },
+  { code: "us", name: "텍사스", lat: 32.7767, lon: -96.7970, tz: "America/Chicago" },
+  { code: "us", name: "오하이오", lat: 39.9612, lon: -82.9988, tz: "America/New_York" }
+];
+
+/* 날씨 및 도시 리스트 생성 */
+async function loadWeather() {
+  const container = document.getElementById("cities");
+  let htmlContent = "";
+
+  for (const c of cities) {
+    try {
+      const res = await fetch(
+        `https://api.openweathermap.org/data/2.5/weather?lat=${c.lat}&lon=${c.lon}&units=metric&appid=${WEATHER_API_KEY}`
+      );
+      const data = await res.json();
+
+      const time = new Date().toLocaleTimeString("ko-KR", {
+        timeZone: c.tz,
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: false
+      });
+
+      htmlContent += `
+        <div class="city">
+          <div class="city-left">
+            <img class="flag" src="https://flagcdn.com/w160/${c.code}.png">
+            <span>${c.name}</span>
+          </div>
+
+          <div class="weather-box">
+            <img class="weather-icon" src="https://openweathermap.org/img/wn/${data.weather[0].icon}@2x.png">
+            <div class="temp">${Math.round(data.main.temp)}°C</div>
+          </div>
+
+          <div class="time">${time}</div>
+        </div>
+      `;
+    } catch (err) {
+      console.error(c.name + " 데이터 로드 실패");
+    }
+  }
+  container.innerHTML = htmlContent;
+}
+
+/* 초기 실행 및 인터벌 설정 */
+function init() {
+  loadExchangeRate();
+  loadWeather();
+  updateClock();
+  
+  setInterval(loadExchangeRate, 10 * 60 * 1000); // 10분
+  setInterval(loadWeather, 10 * 60 * 1000);      // 10분
+  setInterval(updateClock, 1000);                // 1초
+}
+
+init();
+</script>
+</body>
+</html>
